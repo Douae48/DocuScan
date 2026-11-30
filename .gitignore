@@ -148,7 +148,11 @@ temp/
 tmp/
 outputs/
 *.tmp
-
+# DocuScan evaluation charts
+!results/images/01_configuration_comparison.png
+!results/images/02_development_vs_test.png
+!results/images/03_detection_distribution.png
+!results/images/04_iou_distribution.png
 # ==========================================
 # End of configuration
 # ==========================================

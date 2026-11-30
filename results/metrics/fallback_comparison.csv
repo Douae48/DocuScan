@@ -1,0 +1,3 @@
+method,detected_images,good_detections,mean_iou,mean_time_ms
+Stronger closing,26,23,0.44565019127277705,24.0517407413184
+Otsu thresholding,24,15,0.2965325774155185,9.890872222496439

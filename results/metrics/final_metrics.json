@@ -1,0 +1,61 @@
+{
+    "project": "DocuScan",
+    "module": "Document Detection",
+    "dataset": "SmartDoc Challenge 1 Sample",
+    "total_images": 588,
+    "development": {
+        "dataset": "development",
+        "total_images": 390,
+        "detected_images": 378,
+        "good_images": 369,
+        "detection_rate": 96.9230769231,
+        "good_detection_rate": 94.6153846154,
+        "mean_iou": 0.9376538115,
+        "median_iou": 0.9845928033,
+        "mean_corner_error_pct": 0.4514304673,
+        "mean_time_ms": 34.2208828205,
+        "max_time_ms": 130.2232000016
+    },
+    "test": {
+        "dataset": "test",
+        "total_images": 198,
+        "detected_images": 195,
+        "good_images": 192,
+        "detection_rate": 98.4848484848,
+        "good_detection_rate": 96.9696969697,
+        "mean_iou": 0.959010651,
+        "median_iou": 0.9867327121,
+        "mean_corner_error_pct": 0.46440648,
+        "mean_time_ms": 37.6545606064,
+        "max_time_ms": 120.3056000086
+    },
+    "unit_tests": {
+        "preprocessing": 21,
+        "detection": 41,
+        "total": 62,
+        "passed": 62,
+        "failed": 0,
+        "execution_time_seconds": 0.58
+    },
+    "configuration": {
+        "gaussian_kernel": 5,
+        "canny_low_threshold": 20,
+        "canny_high_threshold": 60,
+        "hough_threshold": 80,
+        "hough_min_line_length": 100,
+        "hough_max_line_gap": 40,
+        "primary_closing_kernel": 7,
+        "primary_closing_iterations": 1,
+        "fallback_closing_kernel": 41,
+        "fallback_closing_iterations": 2,
+        "otsu_closing_kernel": 7,
+        "otsu_closing_iterations": 2,
+        "good_detection_iou_threshold": 0.85
+    },
+    "limitations": [
+        "Only three source videos",
+        "Similar background across videos",
+        "Test set contains one document video",
+        "Otsu is sensitive to reflections"
+    ]
+}
