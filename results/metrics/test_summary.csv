@@ -1,0 +1,2 @@
+dataset,total_images,detected_images,good_images,detection_rate,good_detection_rate,mean_iou,median_iou,mean_corner_error_pct,mean_time_ms,max_time_ms
+test,198,195,192,98.48484848484848,96.96969696969697,0.9590106509805181,0.9867327120935039,0.46440648000738466,37.65456060640222,120.30560000857804

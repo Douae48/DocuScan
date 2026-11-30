@@ -1,0 +1,3 @@
+document_type,total_images,detected_images,good_detections,detection_rate,mean_iou,good_detection_rate,mean_corner_error_pct
+datasheet,214,202,193,94.39252336448598,0.9026554827552131,90.18691588785047,0.6776989277211908
+letter,176,176,176,100.0,0.9802085976691705,100.0,0.19173598421157137
