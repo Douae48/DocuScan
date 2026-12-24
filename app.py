@@ -1,15 +1,14 @@
-"""DocuScan — interface Streamlit. Le backend src reste inchangé."""
+"""DocuScan — interface Streamlit."""
 import hashlib
 import time
-from io import BytesIO
-from pathlib import Path
 import cv2
 import numpy as np
 import streamlit as st
-from PIL import Image
+from src.export import pil, export
 from src.detection import detect_document_final
 from src.transformation import order_points
 from src.pipeline import process_document
+from src.corner_editor import start_edit, edit_document
 
 st.set_page_config(page_title='DocuScan | Studio', page_icon='📄', layout='wide')
 st.markdown('''<style>
@@ -19,23 +18,18 @@ h1,h2,h3{letter-spacing:-.045em;color:#25213e} p{line-height:1.65} .brand{font-s
 
 MODES={'Couleur':'color','Gris':'grayscale','Noir & blanc':'binary'}
 
-def pil(img):
-    return Image.fromarray(cv2.cvtColor(img,cv2.COLOR_BGR2RGB) if img.ndim==3 else img)
-
-def export(img,fmt):
-    p=pil(img); b=BytesIO()
-    if fmt in ('JPEG','PDF'): p=p.convert('RGB')
-    options={'quality':95} if fmt=='JPEG' else {}
-    p.save(b,format=fmt,**options)
-    return b.getvalue()
-
 def go(page):
     st.session_state['page']=page
 
+def clear_scan():
+    st.session_state.pop("scan", None)
+    st.session_state.pop("editor", None)
+    st.session_state.rotation = 0
+
+
 def reset():
-    st.session_state.pop('scan',None)
+    clear_scan()
     st.session_state['upload_version']=st.session_state.get('upload_version',0)+1
-    st.session_state['rotation']=0
 
 def section(k,title,desc):
     st.markdown(f'<div class="section"><div class="eyebrow">{k}</div><h2>{title}</h2><p>{desc}</p></div>',unsafe_allow_html=True)
@@ -50,7 +44,7 @@ if 'rotation' not in st.session_state: st.session_state.rotation=0
 nav=st.columns([2,1,1,1.3,1])
 with nav[0]: st.markdown('<div class="brand">docu<span>Scan.</span></div>',unsafe_allow_html=True)
 for col,name in zip(nav[1:],['Accueil','Scanner','Fonctionnement','À propos']):
-    with col: st.button(name,key='nav_'+name,type='primary' if st.session_state.page==name else 'secondary',use_container_width=True,on_click=go,args=(name,))
+    with col: st.button(name,key='nav_'+name,type='primary' if st.session_state.page==name else 'secondary',width='stretch',on_click=go,args=(name,))
 st.divider()
 page=st.session_state.page
 
@@ -79,21 +73,34 @@ elif page=='Scanner':
             st.markdown('**02 · Rendu**')
             label=st.radio('Rendu',list(MODES),label_visibility='collapsed')
             mode=MODES[label]
-            run=st.button('Numériser le document',type='primary',use_container_width=True,disabled=uploaded is None)
-            st.button('Nouveau document',use_container_width=True,on_click=reset)
+            run=st.button('Numériser le document',type='primary',width='stretch',disabled=uploaded is None)
+            st.button('Nouveau document',width='stretch',on_click=reset)
         st.caption('Conseil : gardez les quatre coins visibles et évitez les ombres fortes.')
     with workspace:
         if uploaded is None:
+            clear_scan()
             with st.container(border=True):
                 st.markdown('<div style="text-align:center;padding:95px 15px;color:#716b81"><div style="font-size:48px;color:#8064bc">▧</div><h3>Votre document apparaît ici</h3><p>Importez une photographie pour commencer.</p></div>',unsafe_allow_html=True)
         else:
-            raw=uploaded.getvalue(); key=hashlib.sha256(raw).hexdigest()
-            image=cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_COLOR)
-            if image is None: st.error('Image illisible. Essayez un fichier JPEG ou PNG.'); st.stop()
-            saved=st.session_state.get('scan')
-            if saved and saved['key']!=key: saved=None; st.session_state.pop('scan',None); st.session_state.rotation=0
+            raw = uploaded.getvalue()
+            key = hashlib.sha256(raw).hexdigest()
+            if st.session_state.get("photo_key") != key:
+                clear_scan()
+                st.session_state.photo_key = key
+            try:
+                image = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR) if raw else None
+            except cv2.error:
+                image = None
+            if image is None:
+                st.error("Image illisible. Essayez un fichier JPEG ou PNG.")
+                st.stop()
+            if min(image.shape[:2]) < 3:
+                st.error("Image trop petite pour placer les coins.")
+                st.stop()
+            saved = st.session_state.get("scan")
             if run:
-                st.session_state.pop('scan',None); saved=None; st.session_state.rotation=0
+                clear_scan()
+                saved = None
                 with st.spinner('Détection et correction du document…'):
                     try:
                         start=time.perf_counter(); corners=detect_document_final(image)
@@ -101,18 +108,39 @@ elif page=='Scanner':
                         result=process_document(image,corners,mode)
                         saved={'key':key,'corners':corners,'results':{mode:result},'detection_time':None,'times':{mode:time.perf_counter()-start}}
                         st.session_state.scan=saved
-                    except (ValueError,cv2.error) as exc: st.error(str(exc))
+                    except (ValueError, cv2.error):
+                        start_edit(image, key)
+                        st.session_state.editor["fallback"] = True
+            if "editor" not in st.session_state:
+                if st.button("Ajuster les coins" if saved else "Placer les coins manuellement"):
+                    start_edit(image, key, saved["corners"] if saved else None)
+                    st.rerun()
+            else:
+                with st.container(border=True):
+                    if st.session_state.editor.get("fallback"):
+                        st.info("Numérisation automatique impossible. Placez les coins sur le document.")
+                    correction = edit_document(image, mode)
+                if correction is None:
+                    st.stop()
+                corners, result = correction
+                st.session_state.scan = {
+                    "key": key, "corners": corners, "manual": True,
+                    "results": {mode: result}, "times": {},
+                }
+                st.session_state.rotation = 0
+                st.session_state.pop("editor")
+                st.rerun()
             if saved and mode not in saved['results']:
                 with st.spinner('Application du filtre…'):
                     try:
                         start=time.perf_counter(); saved['results'][mode]=process_document(image,saved['corners'],mode); saved['times'][mode]=time.perf_counter()-start
                     except (ValueError,cv2.error) as exc: st.error(str(exc))
             if not saved or mode not in saved['results']:
-                with st.container(border=True): st.image(pil(image),caption='Document original',use_container_width=True)
+                with st.container(border=True): st.image(pil(image),caption='Document original',width='stretch')
             else:
                 with st.container(border=True):
                     st.markdown('**03 · Aperçu du document**')
-                    st.caption('Contour détecté · Résultat disponible')
+                    st.caption('Contour manuel · Résultat disponible' if saved.get('manual') else 'Contour détecté · Résultat disponible')
                     contour=st.checkbox('Afficher les quatre coins',value=True)
                     original=image.copy()
                     if contour:
@@ -128,32 +156,40 @@ elif page=='Scanner':
                     result=np.ascontiguousarray(np.rot90(saved['results'][mode],-st.session_state.rotation))
                     if view=='Avant / Après':
                         l,r=st.columns(2)
-                        with l: st.caption('ORIGINAL'); st.image(pil(original),use_container_width=True)
-                        with r: st.caption('SCAN FINAL'); st.image(pil(result),use_container_width=True)
-                    else: st.image(pil(result if view=='Résultat seul' else original),use_container_width=True)
+                        with l: st.caption('ORIGINAL'); st.image(pil(original),width='stretch')
+                        with r: st.caption('SCAN FINAL'); st.image(pil(result),width='stretch')
+                    else: st.image(pil(result if view=='Résultat seul' else original),width='stretch')
                     zoom=st.slider('Zoom du résultat (%)',100,200,100,25)
                     if zoom>100:
                         h,w=result.shape[:2]; zh,zw=max(1,int(h*100/zoom)),max(1,int(w*100/zoom)); y,x=(h-zh)//2,(w-zw)//2
-                        st.image(pil(result[y:y+zh,x:x+zw]),caption='Zoom centré — export inchangé',use_container_width=True)
+                        st.image(pil(result[y:y+zh,x:x+zw]),caption='Zoom centré — export inchangé',width='stretch')
                 m1,m2,m3=st.columns(3)
-                m1.metric('Traitement',f"{saved['times'][mode]:.3f} s")
+                if saved.get("manual"):
+                    m1.metric("Correction", "Manuelle")
+                else:
+                    m1.metric('Traitement',f"{saved['times'][mode]:.3f} s")
                 m2.metric('Original',f'{image.shape[1]} × {image.shape[0]}')
                 m3.metric('Scan final',f'{result.shape[1]} × {result.shape[0]}')
-                st.caption('Premier rendu : détection + correction. Autres filtres : correction et amélioration avec coins mémorisés.')
+                if saved.get('manual'):
+                    st.caption('Les trois rendus utilisent les coins validés manuellement.')
+                else:
+                    st.caption('Premier rendu : détection + correction. Autres filtres : correction et amélioration avec coins mémorisés.')
                 st.markdown('**04 · Exporter votre document**')
                 for col,fmt,ext,mime in zip(st.columns(3),['PNG','JPEG','PDF'],['png','jpg','pdf'],['image/png','image/jpeg','application/pdf']):
-                    with col: st.download_button(f'Télécharger {fmt}',export(result,fmt),f'docuscan.{ext}',mime,use_container_width=True)
+                    with col: st.download_button(f'Télécharger {fmt}',export(result,fmt),f'docuscan.{ext}',mime,width='stretch')
 
 elif page=='Fonctionnement':
     section('Technologie','De la capture au scan','Une chaîne de vision par ordinateur classique, sans entraînement de modèle.')
     for col,args in zip(st.columns(3),[('01','Détecter','Prétraitement, contours et estimation des quatre sommets.'),('02','Redresser','Ordonnancement des coins, homographie et transformation de perspective.'),('03','Améliorer','CLAHE pour le contraste et seuillage adaptatif pour le noir et blanc.')]):
         with col: feature(*args)
+    st.caption("Si le cadre est incorrect, choisissez « Ajuster les coins ». En cas d’échec, placez les quatre poignées sur le papier puis validez l’aperçu.")
     st.info('Les documents dont les coins sont hors cadre peuvent être mal redressés. Le PDF exporté contient une image, sans OCR.')
 else:
     section('À propos','Conçu pour le papier réel.','DocuScan est un projet académique de Computer Vision à l’EMSI.')
-    a,b=st.columns(2)
+    a,b,c=st.columns(3)
     with a: feature('DÉTECTION','Kouchih Douae','Prétraitement et détection automatique des contours.')
     with b: feature('CORRECTION & STUDIO','Sofia Hazime','Transformation géométrique, amélioration visuelle et interface.')
+    with c: feature('ÉVALUATION & VALIDATION','Adam Biloul','Correction manuelle des coins, évaluation expérimentale et validation finale.')
     st.markdown('**Technologies** · Python · OpenCV · NumPy · Streamlit · Pillow')
 st.divider()
 st.markdown('<div class="foot">docuScan. &nbsp; / &nbsp; Computer Vision Studio &nbsp; · &nbsp; EMSI 2026–2027</div>',unsafe_allow_html=True)

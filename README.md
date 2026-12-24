@@ -9,6 +9,8 @@ OpenCV, Hough Transform and Perspective Correction.
 DocuScan is a Computer Vision project designed to
 automatically detect documents in images and correct
 their perspective to produce flattened document scans.
+The Streamlit app also supports camera input, interactive corner adjustment,
+three rendering modes and PNG, JPEG or single-page PDF export.
 
 The project uses classical image processing techniques
 without requiring deep learning or model training.
@@ -17,12 +19,13 @@ without requiring deep learning or model training.
 
 | Member | Responsibility |
 |---|---|
-| Kouchih Douae | Dataset preparation, preprocessing, document detection, optimization and evaluation |
-| Sofia Hazime | Perspective correction, image enhancement, application and export |
+| Kouchih Douae | SmartDoc preparation, preprocessing, Canny and Hough detection, optimization and detector evaluation |
+| Sofia Hazime | Homography, image enhancement, processing pipeline, Streamlit interface, export and initial evaluation notebook |
+| Adam Biloul | Interactive corner correction, independent experimental evaluation, integration tests and final validation |
 
 Institution: EMSI
 
-Program: Artificial Intelligence and Data Science
+Program: Computer Engineering, AI and Big Data
 
 Academic year: 2026–2027
 
@@ -36,37 +39,27 @@ Academic year: 2026–2027
 - Scikit-image
 - Jupyter Notebook
 - Pytest
-- Streamlit (planned application)
+- Streamlit and JavaScript for interactive editing
 
 ## Project Architecture
 
 ```text
 DocuScan/
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   ├── annotations/
-│   └── samples/
-├── notebooks/
-│   └── 01_detection.ipynb
+├── app.py
+├── data/                 # annotations, samples and local datasets
+├── notebooks/            # detection, correction, integration and evaluation
 ├── src/
-│   ├── __init__.py
-│   ├── dataset_inspection.py
-│   ├── extract_dataset.py
-│   ├── preprocessing.py
-│   └── detection.py
+│   ├── dataset_inspection.py, extract_dataset.py
+│   ├── preprocessing.py, detection.py
+│   ├── transformation.py, enhancement.py, pipeline.py
+│   ├── manual_correction.py, corner_editor.py, corner_editor.js
+│   ├── export.py
+│   └── prepare_evaluation.py, evaluation.py, evaluation_plots.py
 ├── tests/
-│   ├── test_preprocessing.py
-│   └── test_detection.py
-├── results/
-│   ├── images/
-│   └── metrics/
+├── results/              # SmartDoc metrics and independent evaluation
 ├── docs/
-│   └── detection_module.md
 ├── requirements.txt
-├── requirements-lock.txt
-├── .gitignore
-└── README.md
+└── requirements-lock.txt
 ```
 
 ## Installation
@@ -78,7 +71,20 @@ git clone https://github.com/Douae48/DocuScan.git
 cd DocuScan
 ```
 
-Create a Python 3.11 virtual environment using uv:
+Use the branch containing the interactive editor. For a local checkout with
+this branch already present, run `git switch feature/evaluation-manual-correction`.
+A fresh clone only has access to branches published on GitHub.
+
+Create a Python 3.11 virtual environment with the standard library on macOS or Linux:
+
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-lock.txt
+python -m pip check
+```
+
+Alternatively, use uv:
 
 ```bash
 uv venv --python 3.11 .venv
@@ -108,7 +114,19 @@ Verify the environment:
 uv pip check
 ```
 
-## Dataset
+## Run the scanner
+
+```bash
+python -m streamlit run app.py --server.address=127.0.0.1
+```
+
+Open [the local app](http://127.0.0.1:8501) and select **Scanner**.
+Try [the sample photo](data/samples/document_sofia.jpg) and select
+**Numériser le document**. Use **Ajuster les coins** to refine the outline.
+The editor opens automatically if detection fails. **Appliquer** confirms
+the preview. The scanner runs without downloading either research dataset.
+
+## SmartDoc dataset
 
 SmartDoc Challenge 1 Sample Dataset.
 
@@ -171,9 +189,12 @@ flowchart TD
     M -->|No| N[Otsu Thresholding]
     N --> O{Document detected?}
     O -->|Yes| K
-    O -->|No| P[Detection Failure]
-    K --> Q[Perspective Correction - Planned]
-    Q --> R[Image Enhancement - Planned]
+    O -->|No| P[Manual corner editor]
+    A -->|Manual mode| P
+    K -->|Adjust| P
+    P -->|Validate| Q[Perspective correction]
+    K -->|Automatic| Q
+    Q --> R[Image enhancement]
     R --> S[Final Scanned Document]
 ```
 
@@ -236,7 +257,7 @@ Returns:
 The perspective correction module must order
 the corners before computing the homography.
 
-## Experimental Results
+## SmartDoc detection results
 
 ### Algorithm Optimization
 
@@ -269,7 +290,7 @@ Experimental metrics are available in:
 
 [Results and metrics](results/metrics/)
 
-The evaluation notebook generates six visualizations:
+The detection notebook generates six visualizations:
 
 - Algorithm configuration comparison.
 - Development vs Test comparison.
@@ -278,7 +299,39 @@ The evaluation notebook generates six visualizations:
 - Development detection examples.
 - Test detection examples.
 
-## Unit Testing
+## Independent evaluation
+
+[Section 18 of the evaluation notebook](notebooks/04_evaluation.ipynb)
+reads the archived results. To reproduce the experiments from the repository root:
+
+```bash
+python -m src.prepare_evaluation
+python -m src.evaluation
+python -m src.evaluation_plots
+```
+
+The sample includes 48 photos of 12 documents and 9 negative controls.
+[Sources and licensing](docs/evaluation.md) include the non-commercial
+CC BY-NC 4.0 terms for DocScanner photos and annotations.
+
+| Metric | Archived run |
+|---|---:|
+| True positives / false negatives | 46 / 2 |
+| True negatives / false positives | 7 / 2 |
+| Precision, recall and F1 | 95.83% each |
+| Mean IoU on detected positives | 0.7387 |
+| Mean IoU across all positives, misses scored zero | 0.7079 |
+| Geometric rectification success | 18/48 (37.50%) |
+| Mean processing time across 57 photos | 28.93 ms |
+
+The geometric criterion requires IoU ≥ 0.85 and maximum corner reprojection
+error ≤ 5% of the output diagonal. A returned outline alone counts as a
+presence prediction. The two measures answer different questions.
+
+[CSV results](results/independent/) · [Confusion matrix](results/independent/detection.png)
+· [Paired S4 comparison](results/independent/comparison.png)
+
+## Tests
 
 Run all available tests:
 
@@ -286,23 +339,18 @@ Run all available tests:
 python -m pytest tests/ -v
 ```
 
-Latest observed result:
-
-```text
-62 passed in 0.58s
-```
-
-| Module | Tests passed |
-|---|---:|
-| Preprocessing | 21/21 |
-| Detection | 41/41 |
-| Total | 62/62 |
+The macOS validation run passed 121 tests. The original 62 preprocessing
+and detection tests and 26 correction, enhancement and pipeline tests are
+included. The remaining 33 cover corner selection, evaluation, exports and
+the Streamlit workflow.
 
 ## Documentation
 
-Detailed technical documentation:
-
-[Document Detection Module](docs/detection_module.md)
+- [User guide](docs/user_guide.md)
+- [Document detection](docs/detection_module.md)
+- [Perspective correction and enhancement](docs/correction_module.md)
+- [Interactive editing and final validation](docs/manual_correction.md)
+- [Experimental protocol](docs/evaluation.md)
 
 ## Project Status
 
@@ -320,15 +368,16 @@ Detailed technical documentation:
 - [x] Detection unit testing
 - [x] Experimental metrics and visualizations
 - [x] Detection module documentation
-- [ ] Perspective correction integration
-- [ ] Image enhancement integration
-- [ ] Streamlit application integration
-- [ ] End-to-end evaluation
+- [x] Perspective correction integration
+- [x] Image enhancement integration
+- [x] Streamlit application integration
+- [x] Interactive manual correction
+- [x] Independent pipeline evaluation
 - [ ] Final academic report
 
 ## Limitations
 
-The current evaluation uses 588 frames extracted
+The SmartDoc detection study uses 588 frames extracted
 from only three source videos.
 
 The test set contains one source video.
@@ -339,12 +388,15 @@ cause incorrect detections or detection failures.
 Generalization to arbitrary real-world documents
 has not yet been established.
 
-The reported metrics evaluate document detection,
-not the complete document scanning pipeline.
+The independent study has repeated views of the same sheets and only nine
+negative controls. Replaying annotated points and testing AI-assisted point
+selection do not measure human editing time. PDF output contains an image
+without OCR. Physical camera and phone behavior still need device testing.
 
 ## Authors
 
 - Kouchih Douae
 - Sofia Hazime
+- Adam Biloul
 
 EMSI — Computer Vision Project — 2026–2027

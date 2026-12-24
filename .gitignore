@@ -156,3 +156,5 @@ outputs/
 # ==========================================
 # End of configuration
 # ==========================================
+# Photos locales du corpus indépendant
+data/evaluation/
