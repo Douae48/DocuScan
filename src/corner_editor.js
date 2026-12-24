@@ -8,6 +8,33 @@ export default function ({parentElement, data, setStateValue}) {
     if (photo.src !== data.photo) photo.src = data.photo;
     stage.querySelector("svg").setAttribute("viewBox", `0 0 ${xmax} ${ymax}`);
 
+    const result = parentElement.querySelector(".result img");
+    const live = parentElement.querySelector(".result canvas");
+    const warning = parentElement.querySelector(".result span");
+    live.hidden = true;
+    result.hidden = !data.preview;
+    warning.hidden = !!data.preview;
+    if (data.preview) result.src = data.preview;
+    let source, frame;
+    function refreshPreview() {
+        if (!photo.naturalWidth) return;
+        if (!source) {
+            const buffer = document.createElement("canvas");
+            buffer.width = photo.naturalWidth;
+            buffer.height = photo.naturalHeight;
+            const context = buffer.getContext("2d");
+            context.drawImage(photo, 0, 0);
+            source = context.getImageData(0, 0, buffer.width, buffer.height);
+        }
+        const scaled = points.map(([x, y]) => [
+            x / xmax * (source.width - 1), y / ymax * (source.height - 1)
+        ]);
+        const valid = drawPreview(live, source, scaled);
+        result.hidden = true;
+        live.hidden = !valid;
+        warning.hidden = valid;
+    }
+
     const handles = [...stage.querySelectorAll("button")];
     function draw() {
         polygon.setAttribute("points", points.map(p => p.join(",")).join(" "));
@@ -53,6 +80,8 @@ export default function ({parentElement, data, setStateValue}) {
         function move(x, y) {
             points[i] = [Math.max(0, Math.min(xmax, x)), Math.max(0, Math.min(ymax, y))];
             draw();
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(refreshPreview);
             magnify(i);
         }
         handle.onpointerdown = event => {
@@ -81,4 +110,5 @@ export default function ({parentElement, data, setStateValue}) {
         };
     });
     draw();
+    return () => cancelAnimationFrame(frame);
 }

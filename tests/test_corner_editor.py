@@ -101,3 +101,16 @@ def test_about_credits_all_members(scanner):
     text = " ".join(item.value for item in scanner.markdown)
     for member in ("Kouchih Douae", "Sofia Hazime", "Adam Biloul"):
         assert member in text
+
+
+@pytest.mark.parametrize("shape", [(120, 240, 3), (240, 120), (80, 80)])
+def test_preview_preserves_aspect_and_original_resolution(shape):
+    import base64
+    from src.corner_editor import display_photo
+
+    photo = np.zeros(shape, np.uint8)
+    encoded = display_photo(photo, 120).split(",", 1)[1]
+    preview = cv2.imdecode(np.frombuffer(base64.b64decode(encoded), np.uint8), 0)
+    assert max(preview.shape) == min(120, max(shape[:2]))
+    assert preview.shape[0] / preview.shape[1] == shape[0] / shape[1]
+    assert photo.shape == shape
