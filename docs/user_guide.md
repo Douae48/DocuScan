@@ -36,13 +36,31 @@ dès l’importation. Si le détecteur échoue, un cadre apparaît automatiqueme
 Glisser chaque poignée sur un sommet du papier. Pour un réglage précis, sélectionner
 la poignée avec Tab puis utiliser les flèches. Maj + flèche déplace le point de dix pixels.
 
-L’aperçu est recalculé au relâchement. Si les côtés se croisent, déplacer les
+Une loupe ×3 apparaît pendant le déplacement. Le cadrage en couleur suit
+le geste, à droite de l’original ou en dessous sur un écran étroit.
+Au relâchement, le rendu OpenCV remplace l’aperçu et applique le filtre choisi. Si les côtés se croisent, déplacer les
 poignées jusqu’à retrouver un cadre convexe. **Réinitialiser** restaure le cadre
 du début de l’édition. **Annuler** conserve le dernier scan validé. **Appliquer**
 valide les nouvelles positions pour tous les rendus.
 
 La rotation modifie le fichier téléchargé. Le zoom agrandit seulement l’aperçu.
 **Nouveau document** efface le scan en cours et permet un autre import.
+
+## Comparer et enregistrer les mesures
+
+Après **Appliquer**, ouvrir la vue **Auto / Manuel**. Les deux scans utilisent
+le même filtre et la même rotation. La durée correspond à la dernière édition,
+de l’ouverture à la validation, pauses et réinitialisations comprises.
+
+Pour essayer la comparaison, importer le fichier original `D02_S3.jpg` du corpus
+d’évaluation. L’application reconnaît les photos annotées par leur contenu.
+Une version recompressée ne sera pas reconnue. Pour les autres photos,
+le recouvrement entre cadres mesure leur ressemblance, sans indiquer lequel
+est le meilleur. Si la détection échoue, la colonne automatique l’indique.
+
+Cliquer sur **Exporter les mesures CSV** avant de changer de document pour
+conserver la mesure de cet essai. Les trois boutons PNG, JPEG et PDF
+téléchargent toujours le scan validé.
 
 ## Modes disponibles
 

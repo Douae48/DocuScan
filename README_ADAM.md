@@ -21,12 +21,18 @@ l’homographie et les filtres développés par [Sofia Hazime](README_SOFIA.md).
 En cas d’échec de la détection, l’éditeur s’ouvre avec un cadre à 5 % des bords.
 Le bouton **Placer les coins manuellement** permet aussi de démarrer sans détection.
 
+La loupe ×3 et l’aperçu en direct facilitent le placement. Après validation,
+la vue **Auto / Manuel** compare les deux rendus. **Exporter les mesures CSV**
+enregistre la dernière durée et les coordonnées. Voir le [protocole de mesure](docs/manual_correction.md#mesurer-une-correction).
+
 ## Organisation des fichiers
 
 | Fichiers | Contribution |
 |---|---|
 | [manual_correction.py](src/manual_correction.py) | Initialisation des sommets et contrôle des coordonnées et de la convexité avant le tri des points. |
-| [corner_editor.js](src/corner_editor.js) et [corner_editor.py](src/corner_editor.py) | Déplacement des poignées, conversion vers les coordonnées de la photo originale et aperçu au relâchement. |
+| [corner_editor.js](src/corner_editor.js) et [corner_editor.py](src/corner_editor.py) | Loupe ×3, déplacement des poignées et chronométrage. |
+| [live_preview.js](src/live_preview.js) | Redressement provisoire dans le navigateur pendant le déplacement. |
+| [comparison.py](src/comparison.py) et [comparison_view.py](src/comparison_view.py) | Comparaison des scans, recherche de la référence par empreinte et export CSV. |
 | [app.py](app.py) et [export.py](src/export.py) | Intégration de l’éditeur, gestion du changement de photo et isolation du code d’export existant pour le tester. |
 | [prepare_evaluation.py](src/prepare_evaluation.py) | Préparation du corpus et vérification des empreintes des images. |
 | [evaluation.py](src/evaluation.py) et [evaluation_plots.py](src/evaluation_plots.py) | Calcul des métriques, comparaison des cadrages, exports CSV et graphiques. |
@@ -65,13 +71,14 @@ ne mesurent ni le temps de correction ni la réussite d’un utilisateur réel.
 
 ## Tests et validation
 
-J’ai ajouté **33 tests** aux 88 tests existants. La suite complète compte
-**121 tests réussis** sous macOS avec Python 3.11.
+J’ai ajouté **42 tests** aux 88 tests existants. La suite complète compte
+**130 tests réussis** sous macOS avec Python 3.11.
 
 | Domaine | Tests ajoutés |
 |---|---:|
 | [Géométrie et correction manuelle](tests/test_manual_correction.py) | 14 |
-| [Parcours Streamlit](tests/test_corner_editor.py) | 9 |
+| [Parcours Streamlit](tests/test_corner_editor.py) | 13 |
+| [Comparaison et CSV](tests/test_comparison.py) | 5 |
 | [Calcul des métriques](tests/test_evaluation.py) | 4 |
 | [Formats, couleurs et dimensions des exports](tests/test_export.py) | 6 |
 
