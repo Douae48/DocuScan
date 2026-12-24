@@ -12,7 +12,9 @@ Depuis le répertoire du projet, activer l'environnement virtuel :
 .\.venv\Scripts\Activate.ps1
 ```
 
-Lancer l'application :
+Sous macOS ou Linux, utiliser `source .venv/bin/activate` à la place de la commande PowerShell.
+
+Lancer l’application avec la commande suivante.
 
 ```powershell
 python -m streamlit run app.py
@@ -21,11 +23,26 @@ python -m streamlit run app.py
 ## Utilisation
 
 1. Accéder à l'espace Scanner.
-2. Importer une photographie de document.
+2. Importer une photographie JPEG ou PNG, ou sélectionner **Caméra** et autoriser la capture.
 3. Sélectionner le mode de numérisation.
 4. Lancer le traitement.
 5. Vérifier le résultat.
 6. Télécharger le document numérisé.
+
+## Ajuster le cadre
+
+Choisir **Ajuster les coins** après la détection ou **Placer les coins manuellement**
+dès l’importation. Si le détecteur échoue, un cadre apparaît automatiquement.
+Glisser chaque poignée sur un sommet du papier. Pour un réglage précis, sélectionner
+la poignée avec Tab puis utiliser les flèches. Maj + flèche déplace le point de dix pixels.
+
+L’aperçu est recalculé au relâchement. Si les côtés se croisent, déplacer les
+poignées jusqu’à retrouver un cadre convexe. **Réinitialiser** restaure le cadre
+du début de l’édition. **Annuler** conserve le dernier scan validé. **Appliquer**
+valide les nouvelles positions pour tous les rendus.
+
+La rotation modifie le fichier téléchargé. Le zoom agrandit seulement l’aperçu.
+**Nouveau document** efface le scan en cours et permet un autre import.
 
 ## Modes disponibles
 
@@ -59,6 +76,8 @@ DocuScan ne réalise pas de reconnaissance optique de caractères (OCR).
 
 Sofia Hazime et Kouchih Douae
 
+Complément sur la correction manuelle et validation par Adam Biloul
+
 EMSI — Intelligence Artificielle et Data
 
-2026-2027.Get-Item README_SOFIA.md, docs/correction_module.md, docs/user_guide.md, notebooks/04_evaluation.ipynb | Select-Object Name, Length
+2026-2027.
