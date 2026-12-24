@@ -70,3 +70,16 @@ inscrite dans 248 × 255 px, origine en haut à gauche. Le script les reporte
 dans le repère original puis utilise le même chemin que la correction manuelle.
 Il ne s'agit pas d'une session utilisateur ni d'une mesure du temps humain.
 Les sélections dérivent des photos DocScanner, sous la même licence CC BY-NC 4.0.
+
+## Relecture et graphiques
+
+Exécuter `python -m src.evaluation_plots` après les mesures ou ouvrir directement
+la section 18 de `notebooks/04_evaluation.ipynb`. Le tableau de relecture
+`data/annotations/visual_review.csv` consigne les observations de l'assistant
+sur les 48 paires de miniatures couleur (146 × 320 px maximum). Il ne remplace
+pas le vote humain interactif des sections de Sofia. Les deux sorties absentes
+en mode automatique sont conservées. Les fichiers `images.csv`, `metrics.csv`,
+`confusion.csv` et `comparison.csv` contiennent respectivement les observations
+automatiques, les agrégats, la matrice et les essais appariés. Les proportions
+sont exprimées entre 0 et 1. Les résultats de référence ont été produits sur
+macOS arm64, Python 3.11.18 et OpenCV 5.1.0.
