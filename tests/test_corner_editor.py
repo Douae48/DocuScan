@@ -29,7 +29,10 @@ def test_failed_detection_opens_editor(scanner):
     scan = scanner.session_state["scan"]
     assert scan["manual"]
     assert scan["results"]["color"].shape == (90, 180, 3)
-    assert len(scanner.get("download_button")) == 3
+    assert scanner.selectbox[0].value == "Auto / Manuel"
+    assert {b.label for b in scanner.get("download_button")} == {
+        "Exporter les mesures CSV", "Télécharger PNG", "Télécharger JPEG", "Télécharger PDF"
+    }
 
 
 def test_manual_reset_cancel_and_new_document(scanner):
@@ -101,3 +104,54 @@ def test_about_credits_all_members(scanner):
     text = " ".join(item.value for item in scanner.markdown)
     for member in ("Kouchih Douae", "Sofia Hazime", "Adam Biloul"):
         assert member in text
+
+
+@pytest.mark.parametrize("shape", [(120, 240, 3), (240, 120), (80, 80)])
+def test_preview_preserves_aspect_and_original_resolution(shape):
+    import base64
+    from src.corner_editor import display_photo
+
+    photo = np.zeros(shape, np.uint8)
+    encoded = display_photo(photo, 120).split(",", 1)[1]
+    preview = cv2.imdecode(np.frombuffer(base64.b64decode(encoded), np.uint8), 0)
+    assert max(preview.shape) == min(120, max(shape[:2]))
+    assert preview.shape[0] / preview.shape[1] == shape[0] / shape[1]
+    assert photo.shape == shape
+
+
+def test_timer_survives_reset_and_stops_on_apply(scanner, monkeypatch):
+    from types import SimpleNamespace
+    from src import corner_editor
+
+    now = 100.0
+    monkeypatch.setattr(corner_editor, "time", SimpleNamespace(monotonic=lambda: now))
+    click(scanner, "Placer les coins manuellement")
+    now += 4
+    click(scanner, "Réinitialiser")
+    now += 3.5
+    click(scanner, "Appliquer")
+    assert scanner.session_state["scan"]["seconds"] == 7.5
+    now += 6
+    click(scanner, "Ajuster les coins")
+    now += 2
+    click(scanner, "Annuler")
+    assert scanner.session_state["scan"]["seconds"] == 7.5
+    click(scanner, "Ajuster les coins")
+    now += 1
+    click(scanner, "Appliquer")
+    assert scanner.session_state["scan"]["seconds"] == 1
+
+
+@pytest.mark.parametrize("width,height", [(1920, 1080), (640, 480)])
+def test_camera_requests_full_hd_and_reports_actual_size(scanner, width, height):
+    scanner.radio[0].set_value("Caméra").run()
+    camera = scanner.get("camera_input")[0]
+    assert camera.resolution == "1080p"
+    photo = np.full((height, width, 3), 160, np.uint8)
+    camera.upload("capture.jpg", cv2.imencode(".jpg", photo)[1].tobytes()).run()
+    assert not scanner.exception
+    assert any(f"{width} × {height} px" in item.value for item in scanner.caption)
+    assert any("Résolution faible" in item.value for item in scanner.info) == (height < 720)
+    click(scanner, "Placer les coins manuellement")
+    click(scanner, "Appliquer")
+    assert scanner.metric[-2].value == f"{width} × {height}"

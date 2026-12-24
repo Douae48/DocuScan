@@ -52,7 +52,8 @@ DocuScan/
 │   ├── dataset_inspection.py, extract_dataset.py
 │   ├── preprocessing.py, detection.py
 │   ├── transformation.py, enhancement.py, pipeline.py
-│   ├── manual_correction.py, corner_editor.py, corner_editor.js
+│   ├── manual_correction.py, corner_editor.py, corner_editor.js, live_preview.js
+│   ├── comparison.py, comparison_view.py
 │   ├── export.py
 │   └── prepare_evaluation.py, evaluation.py, evaluation_plots.py
 ├── tests/
@@ -124,7 +125,10 @@ Open [the local app](http://127.0.0.1:8501) and select **Scanner**.
 Try [the sample photo](data/samples/document_sofia.jpg) and select
 **Numériser le document**. Use **Ajuster les coins** to refine the outline.
 The editor opens automatically if detection fails. **Appliquer** confirms
-the preview. The scanner runs without downloading either research dataset.
+the preview. A 3× magnifier and a live perspective preview help place the corners.
+After validation, **Auto / Manuel** compares both scans and offers a CSV
+download. Reference-based scores are available for recognized annotated photos.
+The scanner runs without downloading either research dataset.
 
 ## SmartDoc dataset
 
@@ -339,9 +343,9 @@ Run all available tests:
 python -m pytest tests/ -v
 ```
 
-The macOS validation run passed 121 tests. The original 62 preprocessing
+The macOS validation run passed 132 tests. The original 62 preprocessing
 and detection tests and 26 correction, enhancement and pipeline tests are
-included. The remaining 33 cover corner selection, evaluation, exports and
+included. The remaining 44 cover corner selection, evaluation, exports and
 the Streamlit workflow.
 
 ## Documentation

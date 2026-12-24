@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 import streamlit as st
 from src.export import pil, export
+from src.comparison_view import show_comparison
 from src.detection import detect_document_final
 from src.transformation import order_points
 from src.pipeline import process_document
@@ -69,7 +70,15 @@ elif page=='Scanner':
             st.markdown('**01 · Source**')
             source=st.radio('Source',['Fichier','Caméra'],horizontal=True,label_visibility='collapsed')
             version=st.session_state.upload_version
-            uploaded=st.file_uploader('Déposez votre image',type=['jpg','jpeg','png'],key=f'file_{version}') if source=='Fichier' else st.camera_input('Prendre une photo',key=f'camera_{version}')
+            if source == "Fichier":
+                uploaded = st.file_uploader(
+                    "Déposez votre image", type=["jpg", "jpeg", "png"], key=f"file_{version}"
+                )
+            else:
+                # Sans résolution explicite, Streamlit limite la capture à la taille du widget.
+                uploaded = st.camera_input(
+                    "Prendre une photo", key=f"camera_{version}", resolution="1080p"
+                )
             st.markdown('**02 · Rendu**')
             label=st.radio('Rendu',list(MODES),label_visibility='collapsed')
             mode=MODES[label]
@@ -97,6 +106,12 @@ elif page=='Scanner':
             if min(image.shape[:2]) < 3:
                 st.error("Image trop petite pour placer les coins.")
                 st.stop()
+            if source == "Caméra":
+                height, width = image.shape[:2]
+                st.caption(f"Capture caméra · {width} × {height} px")
+                if height < 720:
+                    st.info("Résolution faible. Pour les petits caractères, importez une photo "
+                            "prise avec votre téléphone en choisissant « Fichier ».")
             saved = st.session_state.get("scan")
             if run:
                 clear_scan()
@@ -122,9 +137,9 @@ elif page=='Scanner':
                     correction = edit_document(image, mode)
                 if correction is None:
                     st.stop()
-                corners, result = correction
+                corners, result, seconds = correction
                 st.session_state.scan = {
-                    "key": key, "corners": corners, "manual": True,
+                    "key": key, "corners": corners, "manual": True, "seconds": seconds,
                     "results": {mode: result}, "times": {},
                 }
                 st.session_state.rotation = 0
@@ -141,37 +156,48 @@ elif page=='Scanner':
                 with st.container(border=True):
                     st.markdown('**03 · Aperçu du document**')
                     st.caption('Contour manuel · Résultat disponible' if saved.get('manual') else 'Contour détecté · Résultat disponible')
-                    contour=st.checkbox('Afficher les quatre coins',value=True)
-                    original=image.copy()
-                    if contour:
-                        pts=order_points(saved['corners']).astype(np.int32)
-                        cv2.polylines(original,[pts],True,(180,100,120),max(2,image.shape[1]//350))
-                        for x,y in pts: cv2.circle(original,(int(x),int(y)),max(5,image.shape[1]//200),(180,100,120),-1)
                     a,b,c=st.columns(3)
                     with a:
                         if st.button('↶ Rotation'): st.session_state.rotation=(st.session_state.rotation-1)%4
                     with b:
                         if st.button('Rotation ↷'): st.session_state.rotation=(st.session_state.rotation+1)%4
-                    with c: view=st.selectbox('Vue',['Avant / Après','Résultat seul','Original seul'],label_visibility='collapsed')
+                    views = ["Avant / Après", "Résultat seul", "Original seul"]
+                    if saved.get("manual"):
+                        views.insert(0, "Auto / Manuel")
+                    with c:
+                        view = st.selectbox("Vue", views, label_visibility="collapsed",
+                                            key="manual_view" if saved.get("manual") else "auto_view")
                     result=np.ascontiguousarray(np.rot90(saved['results'][mode],-st.session_state.rotation))
-                    if view=='Avant / Après':
-                        l,r=st.columns(2)
-                        with l: st.caption('ORIGINAL'); st.image(pil(original),width='stretch')
-                        with r: st.caption('SCAN FINAL'); st.image(pil(result),width='stretch')
-                    else: st.image(pil(result if view=='Résultat seul' else original),width='stretch')
+                    if view == "Auto / Manuel":
+                        show_comparison(image, saved, mode, result, st.session_state.rotation)
+                    else:
+                        original = image.copy()
+                        if view != "Résultat seul" and st.checkbox("Afficher les quatre coins", value=True):
+                            pts = order_points(saved["corners"]).astype(np.int32)
+                            cv2.polylines(original, [pts], True, (180, 100, 120), max(2, image.shape[1] // 350))
+                            for x, y in pts:
+                                cv2.circle(original, (int(x), int(y)), max(5, image.shape[1] // 200), (180, 100, 120), -1)
+                        if view == "Avant / Après":
+                            left, right = st.columns(2)
+                            left.caption("ORIGINAL")
+                            left.image(pil(original), width="stretch")
+                            right.caption("SCAN FINAL")
+                            right.image(pil(result), width="stretch")
+                        else:
+                            st.image(pil(result if view == "Résultat seul" else original), width="stretch")
                     zoom=st.slider('Zoom du résultat (%)',100,200,100,25)
                     if zoom>100:
                         h,w=result.shape[:2]; zh,zw=max(1,int(h*100/zoom)),max(1,int(w*100/zoom)); y,x=(h-zh)//2,(w-zw)//2
                         st.image(pil(result[y:y+zh,x:x+zw]),caption='Zoom centré — export inchangé',width='stretch')
                 m1,m2,m3=st.columns(3)
                 if saved.get("manual"):
-                    m1.metric("Correction", "Manuelle")
+                    m1.metric("Correction manuelle", f"{saved['seconds']:.1f} s")
                 else:
                     m1.metric('Traitement',f"{saved['times'][mode]:.3f} s")
                 m2.metric('Original',f'{image.shape[1]} × {image.shape[0]}')
                 m3.metric('Scan final',f'{result.shape[1]} × {result.shape[0]}')
                 if saved.get('manual'):
-                    st.caption('Les trois rendus utilisent les coins validés manuellement.')
+                    st.caption('Durée de la dernière édition, de l’ouverture à la validation, pauses comprises.')
                 else:
                     st.caption('Premier rendu : détection + correction. Autres filtres : correction et amélioration avec coins mémorisés.')
                 st.markdown('**04 · Exporter votre document**')
