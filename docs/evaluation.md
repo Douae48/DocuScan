@@ -30,3 +30,43 @@ une vue proche, S2 à une perspective oblique, S3 à une prise de vue prévue
 facteurs. Par exemple, D35 à D38 en S3 montrent de grandes ombres et des pages
 proches. Les reçus S4 sont sombres. On observe aussi des fonds en bois, unis,
 tressés ou encombrés. On ne peut pas attribuer causalement un échec à un seul facteur.
+
+## Protocole quantitatif
+
+Lancer `python -m src.evaluation`. Les résultats vont dans `results/independent`,
+séparément des exports de Sofia. Le détecteur et ses paramètres sont inchangés.
+
+- Présence prédite si quatre coins sont retournés, même si le contour est faux.
+  Lignes de la matrice = vérité, colonnes = prédiction. Précision = VP/(VP+FP),
+  rappel ou taux de détection = VP/(VP+FN), F1 = 2VP/(2VP+FP+FN).
+  Les sous-groupes d'une seule classe ne permettent pas d'estimer la précision
+  sur un mélange de positifs et de négatifs. Une valeur indéfinie reste vide.
+- IoU = aire d'intersection des quadrilatères convexes divisée par leur union.
+  Deux moyennes sont fournies, sur les positifs détectés et sur tous les positifs
+  avec zéro en cas d'absence de détection.
+- La réussite technique signifie qu'une image a été produite. Pour la réussite
+  géométrique, on exige en plus une IoU ≥ 0,85 (seuil de bonne détection du
+  README) et une distance maximale des coins de référence reprojetés aux
+  coins de sortie ≤ 5 % de la diagonale de sortie. Cette seconde tolérance
+  est un choix expérimental pour limiter les coins coupés. On accepte les
+  rotations par quart de tour. Ce critère ne mesure ni OCR ni lisibilité.
+- Les temps en ms sont mesurés une fois par photo avec perf_counter en mode
+  couleur, hors lecture, notation et interface. Pour les points fournis, le
+  temps comprend validation et transformation, sans temps de saisie humaine.
+  Les résultats temporels varient entre exécutions.
+
+## Comparaison des coins
+
+Les 48 annotations humaines du fournisseur sont rejouées par validate_corners
+et process_document. Six annotations dépassent le cadre. La saisie simulée
+est bornée à la photo (colonne clipped), la vérité géométrique reste intacte.
+On ne calcule pas d'IoU entre une référence et elle-même.
+
+Pour une comparaison distincte, les 12 vues S4 ont fait l'objet d'un pointage
+visuel par l'assistant IA sur des miniatures sans tracé de référence, avant
+le calcul des performances. Les huit coordonnées de chaque ligne de
+`data/annotations/assisted.csv` sont en pixels dans la miniature Pillow
+inscrite dans 248 × 255 px, origine en haut à gauche. Le script les reporte
+dans le repère original puis utilise le même chemin que la correction manuelle.
+Il ne s'agit pas d'une session utilisateur ni d'une mesure du temps humain.
+Les sélections dérivent des photos DocScanner, sous la même licence CC BY-NC 4.0.
