@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 import streamlit as st
 from src.export import pil, export
+from src.comparison_view import show_comparison
 from src.detection import detect_document_final
 from src.transformation import order_points
 from src.pipeline import process_document
@@ -141,24 +142,35 @@ elif page=='Scanner':
                 with st.container(border=True):
                     st.markdown('**03 · Aperçu du document**')
                     st.caption('Contour manuel · Résultat disponible' if saved.get('manual') else 'Contour détecté · Résultat disponible')
-                    contour=st.checkbox('Afficher les quatre coins',value=True)
-                    original=image.copy()
-                    if contour:
-                        pts=order_points(saved['corners']).astype(np.int32)
-                        cv2.polylines(original,[pts],True,(180,100,120),max(2,image.shape[1]//350))
-                        for x,y in pts: cv2.circle(original,(int(x),int(y)),max(5,image.shape[1]//200),(180,100,120),-1)
                     a,b,c=st.columns(3)
                     with a:
                         if st.button('↶ Rotation'): st.session_state.rotation=(st.session_state.rotation-1)%4
                     with b:
                         if st.button('Rotation ↷'): st.session_state.rotation=(st.session_state.rotation+1)%4
-                    with c: view=st.selectbox('Vue',['Avant / Après','Résultat seul','Original seul'],label_visibility='collapsed')
+                    views = ["Avant / Après", "Résultat seul", "Original seul"]
+                    if saved.get("manual"):
+                        views.insert(0, "Auto / Manuel")
+                    with c:
+                        view = st.selectbox("Vue", views, label_visibility="collapsed",
+                                            key="manual_view" if saved.get("manual") else "auto_view")
                     result=np.ascontiguousarray(np.rot90(saved['results'][mode],-st.session_state.rotation))
-                    if view=='Avant / Après':
-                        l,r=st.columns(2)
-                        with l: st.caption('ORIGINAL'); st.image(pil(original),width='stretch')
-                        with r: st.caption('SCAN FINAL'); st.image(pil(result),width='stretch')
-                    else: st.image(pil(result if view=='Résultat seul' else original),width='stretch')
+                    if view == "Auto / Manuel":
+                        show_comparison(image, saved, mode, result, st.session_state.rotation)
+                    else:
+                        original = image.copy()
+                        if view != "Résultat seul" and st.checkbox("Afficher les quatre coins", value=True):
+                            pts = order_points(saved["corners"]).astype(np.int32)
+                            cv2.polylines(original, [pts], True, (180, 100, 120), max(2, image.shape[1] // 350))
+                            for x, y in pts:
+                                cv2.circle(original, (int(x), int(y)), max(5, image.shape[1] // 200), (180, 100, 120), -1)
+                        if view == "Avant / Après":
+                            left, right = st.columns(2)
+                            left.caption("ORIGINAL")
+                            left.image(pil(original), width="stretch")
+                            right.caption("SCAN FINAL")
+                            right.image(pil(result), width="stretch")
+                        else:
+                            st.image(pil(result if view == "Résultat seul" else original), width="stretch")
                     zoom=st.slider('Zoom du résultat (%)',100,200,100,25)
                     if zoom>100:
                         h,w=result.shape[:2]; zh,zw=max(1,int(h*100/zoom)),max(1,int(w*100/zoom)); y,x=(h-zh)//2,(w-zw)//2

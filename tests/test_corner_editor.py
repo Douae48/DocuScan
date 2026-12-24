@@ -29,7 +29,10 @@ def test_failed_detection_opens_editor(scanner):
     scan = scanner.session_state["scan"]
     assert scan["manual"]
     assert scan["results"]["color"].shape == (90, 180, 3)
-    assert len(scanner.get("download_button")) == 3
+    assert scanner.selectbox[0].value == "Auto / Manuel"
+    assert {b.label for b in scanner.get("download_button")} == {
+        "Exporter les mesures CSV", "Télécharger PNG", "Télécharger JPEG", "Télécharger PDF"
+    }
 
 
 def test_manual_reset_cancel_and_new_document(scanner):
