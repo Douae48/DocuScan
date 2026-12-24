@@ -140,3 +140,18 @@ def test_timer_survives_reset_and_stops_on_apply(scanner, monkeypatch):
     now += 1
     click(scanner, "Appliquer")
     assert scanner.session_state["scan"]["seconds"] == 1
+
+
+@pytest.mark.parametrize("width,height", [(1920, 1080), (640, 480)])
+def test_camera_requests_full_hd_and_reports_actual_size(scanner, width, height):
+    scanner.radio[0].set_value("Caméra").run()
+    camera = scanner.get("camera_input")[0]
+    assert camera.resolution == "1080p"
+    photo = np.full((height, width, 3), 160, np.uint8)
+    camera.upload("capture.jpg", cv2.imencode(".jpg", photo)[1].tobytes()).run()
+    assert not scanner.exception
+    assert any(f"{width} × {height} px" in item.value for item in scanner.caption)
+    assert any("Résolution faible" in item.value for item in scanner.info) == (height < 720)
+    click(scanner, "Placer les coins manuellement")
+    click(scanner, "Appliquer")
+    assert scanner.metric[-2].value == f"{width} × {height}"

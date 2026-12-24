@@ -71,13 +71,13 @@ ne mesurent ni le temps de correction ni la réussite d’un utilisateur réel.
 
 ## Tests et validation
 
-J’ai ajouté **42 tests** aux 88 tests existants. La suite complète compte
-**130 tests réussis** sous macOS avec Python 3.11.
+J’ai ajouté **44 tests** aux 88 tests existants. La suite complète compte
+**132 tests réussis** sous macOS avec Python 3.11.
 
 | Domaine | Tests ajoutés |
 |---|---:|
 | [Géométrie et correction manuelle](tests/test_manual_correction.py) | 14 |
-| [Parcours Streamlit](tests/test_corner_editor.py) | 13 |
+| [Parcours Streamlit](tests/test_corner_editor.py) | 15 |
 | [Comparaison et CSV](tests/test_comparison.py) | 5 |
 | [Calcul des métriques](tests/test_evaluation.py) | 4 |
 | [Formats, couleurs et dimensions des exports](tests/test_export.py) | 6 |

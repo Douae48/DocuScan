@@ -343,9 +343,9 @@ Run all available tests:
 python -m pytest tests/ -v
 ```
 
-The macOS validation run passed 130 tests. The original 62 preprocessing
+The macOS validation run passed 132 tests. The original 62 preprocessing
 and detection tests and 26 correction, enhancement and pipeline tests are
-included. The remaining 42 cover corner selection, evaluation, exports and
+included. The remaining 44 cover corner selection, evaluation, exports and
 the Streamlit workflow.
 
 ## Documentation

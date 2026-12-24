@@ -102,7 +102,7 @@ essai avant de changer de photo. Aucun essai n’est ajouté aux résultats publ
 ## Validation du 24 décembre 2026
 
 Sous macOS arm64 avec Python 3.11.18, exécuter `python -m pytest tests/ -q`
-depuis la racine. Les 130 tests ont réussi. Les tests de l’interface utilisent
+depuis la racine. Les 132 tests ont réussi. Les tests de l’interface utilisent
 Streamlit AppTest. Ils vérifient les changements d’état côté Python.
 Les gestes JavaScript ont été testés séparément dans Chrome.
 

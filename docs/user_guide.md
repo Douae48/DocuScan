@@ -29,6 +29,15 @@ python -m streamlit run app.py
 5. Vérifier le résultat.
 6. Télécharger le document numérisé.
 
+## Vérifier la qualité de la caméra
+
+DocuScan demande une capture en 1080p, indépendamment de la taille de l’aperçu.
+Les dimensions affichées après la prise de vue correspondent à la photo reçue.
+Le navigateur et la caméra peuvent fournir une résolution inférieure.
+Si le texte est flou, éclairer la feuille de face, la stabiliser et remplir le
+cadre en gardant les quatre coins visibles. Pour les très petits caractères,
+essayer une photo prise avec un téléphone puis importée via **Fichier**.
+
 ## Ajuster le cadre
 
 Choisir **Ajuster les coins** après la détection ou **Placer les coins manuellement**

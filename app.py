@@ -70,7 +70,15 @@ elif page=='Scanner':
             st.markdown('**01 · Source**')
             source=st.radio('Source',['Fichier','Caméra'],horizontal=True,label_visibility='collapsed')
             version=st.session_state.upload_version
-            uploaded=st.file_uploader('Déposez votre image',type=['jpg','jpeg','png'],key=f'file_{version}') if source=='Fichier' else st.camera_input('Prendre une photo',key=f'camera_{version}')
+            if source == "Fichier":
+                uploaded = st.file_uploader(
+                    "Déposez votre image", type=["jpg", "jpeg", "png"], key=f"file_{version}"
+                )
+            else:
+                # Sans résolution explicite, Streamlit limite la capture à la taille du widget.
+                uploaded = st.camera_input(
+                    "Prendre une photo", key=f"camera_{version}", resolution="1080p"
+                )
             st.markdown('**02 · Rendu**')
             label=st.radio('Rendu',list(MODES),label_visibility='collapsed')
             mode=MODES[label]
@@ -98,6 +106,12 @@ elif page=='Scanner':
             if min(image.shape[:2]) < 3:
                 st.error("Image trop petite pour placer les coins.")
                 st.stop()
+            if source == "Caméra":
+                height, width = image.shape[:2]
+                st.caption(f"Capture caméra · {width} × {height} px")
+                if height < 720:
+                    st.info("Résolution faible. Pour les petits caractères, importez une photo "
+                            "prise avec votre téléphone en choisissant « Fichier ».")
             saved = st.session_state.get("scan")
             if run:
                 clear_scan()
