@@ -10,6 +10,7 @@ from PIL import Image
 from src.detection import detect_document_final
 from src.transformation import order_points
 from src.pipeline import process_document
+from src.corner_editor import start_edit, edit_document
 
 st.set_page_config(page_title='DocuScan | Studio', page_icon='📄', layout='wide')
 st.markdown('''<style>
@@ -33,6 +34,7 @@ def go(page):
     st.session_state['page']=page
 
 def reset():
+    st.session_state.pop("editor", None)
     st.session_state.pop('scan',None)
     st.session_state['upload_version']=st.session_state.get('upload_version',0)+1
     st.session_state['rotation']=0
@@ -84,15 +86,22 @@ elif page=='Scanner':
         st.caption('Conseil : gardez les quatre coins visibles et évitez les ombres fortes.')
     with workspace:
         if uploaded is None:
+            st.session_state.pop("editor", None)
             with st.container(border=True):
                 st.markdown('<div style="text-align:center;padding:95px 15px;color:#716b81"><div style="font-size:48px;color:#8064bc">▧</div><h3>Votre document apparaît ici</h3><p>Importez une photographie pour commencer.</p></div>',unsafe_allow_html=True)
         else:
             raw=uploaded.getvalue(); key=hashlib.sha256(raw).hexdigest()
             image=cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_COLOR)
             if image is None: st.error('Image illisible. Essayez un fichier JPEG ou PNG.'); st.stop()
+            if min(image.shape[:2]) < 2:
+                st.error("Image trop petite pour placer les coins.")
+                st.stop()
             saved=st.session_state.get('scan')
             if saved and saved['key']!=key: saved=None; st.session_state.pop('scan',None); st.session_state.rotation=0
+            if st.session_state.get("editor", {}).get("key") != key:
+                st.session_state.pop("editor", None)
             if run:
+                st.session_state.pop("editor", None)
                 st.session_state.pop('scan',None); saved=None; st.session_state.rotation=0
                 with st.spinner('Détection et correction du document…'):
                     try:
@@ -101,7 +110,28 @@ elif page=='Scanner':
                         result=process_document(image,corners,mode)
                         saved={'key':key,'corners':corners,'results':{mode:result},'detection_time':None,'times':{mode:time.perf_counter()-start}}
                         st.session_state.scan=saved
-                    except (ValueError,cv2.error) as exc: st.error(str(exc))
+                    except (ValueError, cv2.error):
+                        start_edit(image, key)
+                        st.session_state.editor["fallback"] = True
+            if "editor" not in st.session_state:
+                if st.button("Ajuster les coins" if saved else "Placer les coins manuellement"):
+                    start_edit(image, key, saved["corners"] if saved else None)
+                    st.rerun()
+            else:
+                with st.container(border=True):
+                    if st.session_state.editor.get("fallback"):
+                        st.info("Numérisation automatique impossible. Placez les coins sur le document.")
+                    correction = edit_document(image, mode)
+                if correction is None:
+                    st.stop()
+                corners, result = correction
+                st.session_state.scan = {
+                    "key": key, "corners": corners, "manual": True,
+                    "results": {mode: result}, "times": {},
+                }
+                st.session_state.rotation = 0
+                st.session_state.pop("editor")
+                st.rerun()
             if saved and mode not in saved['results']:
                 with st.spinner('Application du filtre…'):
                     try:
@@ -112,7 +142,7 @@ elif page=='Scanner':
             else:
                 with st.container(border=True):
                     st.markdown('**03 · Aperçu du document**')
-                    st.caption('Contour détecté · Résultat disponible')
+                    st.caption('Contour manuel · Résultat disponible' if saved.get('manual') else 'Contour détecté · Résultat disponible')
                     contour=st.checkbox('Afficher les quatre coins',value=True)
                     original=image.copy()
                     if contour:
@@ -136,10 +166,16 @@ elif page=='Scanner':
                         h,w=result.shape[:2]; zh,zw=max(1,int(h*100/zoom)),max(1,int(w*100/zoom)); y,x=(h-zh)//2,(w-zw)//2
                         st.image(pil(result[y:y+zh,x:x+zw]),caption='Zoom centré — export inchangé',use_container_width=True)
                 m1,m2,m3=st.columns(3)
-                m1.metric('Traitement',f"{saved['times'][mode]:.3f} s")
+                if saved.get("manual"):
+                    m1.metric("Correction", "Manuelle")
+                else:
+                    m1.metric('Traitement',f"{saved['times'][mode]:.3f} s")
                 m2.metric('Original',f'{image.shape[1]} × {image.shape[0]}')
                 m3.metric('Scan final',f'{result.shape[1]} × {result.shape[0]}')
-                st.caption('Premier rendu : détection + correction. Autres filtres : correction et amélioration avec coins mémorisés.')
+                if saved.get('manual'):
+                    st.caption('Les trois rendus utilisent les coins validés manuellement.')
+                else:
+                    st.caption('Premier rendu : détection + correction. Autres filtres : correction et amélioration avec coins mémorisés.')
                 st.markdown('**04 · Exporter votre document**')
                 for col,fmt,ext,mime in zip(st.columns(3),['PNG','JPEG','PDF'],['png','jpg','pdf'],['image/png','image/jpeg','application/pdf']):
                     with col: st.download_button(f'Télécharger {fmt}',export(result,fmt),f'docuscan.{ext}',mime,use_container_width=True)
