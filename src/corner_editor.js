@@ -110,5 +110,18 @@ export default function ({parentElement, data, setStateValue}) {
         };
     });
     draw();
-    return () => cancelAnimationFrame(frame);
+    // Affichage local sans relancer Streamlit chaque seconde.
+    const clock = parentElement.querySelector("time");
+    const loaded = performance.now();
+    function tick() {
+        const seconds = Math.floor(data.elapsed + (performance.now() - loaded) / 1000);
+        const two = value => String(value).padStart(2, "0");
+        clock.textContent = two(Math.floor(seconds / 60)) + ":" + two(seconds % 60);
+    }
+    tick();
+    const timer = setInterval(tick, 250);
+    return () => {
+        clearInterval(timer);
+        cancelAnimationFrame(frame);
+    };
 }

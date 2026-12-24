@@ -122,9 +122,9 @@ elif page=='Scanner':
                     correction = edit_document(image, mode)
                 if correction is None:
                     st.stop()
-                corners, result = correction
+                corners, result, seconds = correction
                 st.session_state.scan = {
-                    "key": key, "corners": corners, "manual": True,
+                    "key": key, "corners": corners, "manual": True, "seconds": seconds,
                     "results": {mode: result}, "times": {},
                 }
                 st.session_state.rotation = 0
@@ -165,13 +165,13 @@ elif page=='Scanner':
                         st.image(pil(result[y:y+zh,x:x+zw]),caption='Zoom centré — export inchangé',width='stretch')
                 m1,m2,m3=st.columns(3)
                 if saved.get("manual"):
-                    m1.metric("Correction", "Manuelle")
+                    m1.metric("Correction manuelle", f"{saved['seconds']:.1f} s")
                 else:
                     m1.metric('Traitement',f"{saved['times'][mode]:.3f} s")
                 m2.metric('Original',f'{image.shape[1]} × {image.shape[0]}')
                 m3.metric('Scan final',f'{result.shape[1]} × {result.shape[0]}')
                 if saved.get('manual'):
-                    st.caption('Les trois rendus utilisent les coins validés manuellement.')
+                    st.caption('Durée de la dernière édition, de l’ouverture à la validation, pauses comprises.')
                 else:
                     st.caption('Premier rendu : détection + correction. Autres filtres : correction et amélioration avec coins mémorisés.')
                 st.markdown('**04 · Exporter votre document**')

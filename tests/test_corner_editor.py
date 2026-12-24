@@ -114,3 +114,26 @@ def test_preview_preserves_aspect_and_original_resolution(shape):
     assert max(preview.shape) == min(120, max(shape[:2]))
     assert preview.shape[0] / preview.shape[1] == shape[0] / shape[1]
     assert photo.shape == shape
+
+
+def test_timer_survives_reset_and_stops_on_apply(scanner, monkeypatch):
+    from types import SimpleNamespace
+    from src import corner_editor
+
+    now = 100.0
+    monkeypatch.setattr(corner_editor, "time", SimpleNamespace(monotonic=lambda: now))
+    click(scanner, "Placer les coins manuellement")
+    now += 4
+    click(scanner, "Réinitialiser")
+    now += 3.5
+    click(scanner, "Appliquer")
+    assert scanner.session_state["scan"]["seconds"] == 7.5
+    now += 6
+    click(scanner, "Ajuster les coins")
+    now += 2
+    click(scanner, "Annuler")
+    assert scanner.session_state["scan"]["seconds"] == 7.5
+    click(scanner, "Ajuster les coins")
+    now += 1
+    click(scanner, "Appliquer")
+    assert scanner.session_state["scan"]["seconds"] == 1

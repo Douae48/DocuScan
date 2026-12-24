@@ -1,6 +1,7 @@
 """Éditeur Streamlit des quatre sommets du document."""
 
 import base64
+import time
 from pathlib import Path
 
 import cv2
@@ -13,7 +14,7 @@ _editor = st.components.v2.component(
     "docuscan_corners",
     html="""
     <div class="pair">
-    <div><strong>Original · 4 coins</strong>
+    <div><strong>Original · 4 coins</strong><time aria-label="Durée de correction"></time>
     <div class="stage">
         <img alt="Photo à recadrer" draggable="false">
         <svg preserveAspectRatio="none" aria-hidden="true">
@@ -35,6 +36,8 @@ _editor = st.components.v2.component(
     </div>
     """,
     css="""
+    time {float:right; font-variant-numeric:tabular-nums; background:#ede6fa;
+        padding:3px 8px; color:#583b95; border-radius:6px; font-weight:bold}
     .pair {display:grid; grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr);
         gap:12px; font:14px sans-serif; color:#40385a}
     @media (max-width:540px) {.pair {grid-template-columns:minmax(0,1fr)}}
@@ -64,7 +67,7 @@ _editor = st.components.v2.component(
 def start_edit(image, key, detected=None):
     st.session_state.editor = {
         "key": key, "initial": initial_corners(image, detected).tolist(),
-        "revision": 0,
+        "revision": 0, "started": time.monotonic(),
     }
 
 
@@ -77,6 +80,12 @@ def display_photo(image, limit):
         image = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
     _, encoded = cv2.imencode(".jpg", image)
     return "data:image/jpeg;base64," + base64.b64encode(encoded).decode()
+
+
+def stop_timer():
+    """Horodater le clic avant le recalcul du rendu par Streamlit."""
+    editor = st.session_state.editor
+    editor["seconds"] = time.monotonic() - editor["started"]
 
 
 def edit_document(image, mode):
@@ -98,6 +107,7 @@ def edit_document(image, mode):
         "photo": display_photo(image, 1600), "points": points,
         "width": image.shape[1], "height": image.shape[0],
         "preview": display_photo(preview, 900) if preview is not None else None,
+        "elapsed": time.monotonic() - editor["started"],
     }
     st.markdown("**03 · Correction manuelle**")
     st.caption("Loupe ×3 · Flèches pour affiner, Maj pour avancer de 10 pixels. "
@@ -105,8 +115,8 @@ def edit_document(image, mode):
     _editor(key=key, data=data, default={"points": points}, on_points_change=update_points)
 
     apply, reset, cancel = st.columns(3)
-    if apply.button("Appliquer", type="primary", disabled=preview is None):
-        return corners, preview
+    if apply.button("Appliquer", type="primary", disabled=preview is None, on_click=stop_timer):
+        return corners, preview, editor["seconds"]
     if reset.button("Réinitialiser"):
         editor.pop("points", None)
         editor["revision"] += 1
