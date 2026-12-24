@@ -53,3 +53,51 @@ def test_single_channel_preview(scanner, label, mode):
     assert not scanner.exception
     click(scanner, "Appliquer")
     assert scanner.session_state["scan"]["results"][mode].ndim == 2
+
+
+def test_automatic_scan_filters_rotation_zoom_and_views(scanner):
+    from pathlib import Path
+    sample = Path(__file__).resolve().parents[1] / "data/samples/document_sofia.jpg"
+    scanner.file_uploader[0].upload(sample.name, sample.read_bytes(), "image/jpeg").run()
+    click(scanner, "Numériser le document")
+    scan = scanner.session_state["scan"]
+    assert not scan.get("manual")
+    height, width = scan["results"]["color"].shape[:2]
+    click(scanner, "Rotation ↷")
+    assert scanner.metric[-1].value == f"{height} × {width}"
+    for view in ("Résultat seul", "Original seul", "Avant / Après"):
+        scanner.selectbox[0].select(view).run()
+        assert not scanner.exception
+    scanner.slider[0].set_value(200).run()
+    assert scanner.metric[-1].value == f"{height} × {width}"
+    click(scanner, "↶ Rotation")
+    assert scanner.metric[-1].value == f"{width} × {height}"
+    for label in ("Gris", "Noir & blanc", "Couleur"):
+        scanner.radio[1].set_value(label).run()
+        assert len(scanner.get("download_button")) == 3
+    assert set(scanner.session_state["scan"]["results"]) == {"color", "binary", "grayscale"}
+
+
+@pytest.mark.parametrize("content", [b"", b"invalid image"])
+def test_bad_upload_clears_previous_scan(scanner, content):
+    click(scanner, "Placer les coins manuellement")
+    click(scanner, "Appliquer")
+    scanner.file_uploader[0].upload("bad.jpg", content, "image/jpeg").run()
+    assert not scanner.exception
+    assert "illisible" in scanner.error[0].value
+    assert "scan" not in scanner.session_state
+    assert not scanner.get("download_button")
+
+
+def test_remove_photo_discards_editor(scanner):
+    click(scanner, "Placer les coins manuellement")
+    scanner.file_uploader[0].clear().run()
+    assert "editor" not in scanner.session_state
+    assert not scanner.exception
+
+
+def test_about_credits_all_members(scanner):
+    scanner.button(key="nav_À propos").click().run()
+    text = " ".join(item.value for item in scanner.markdown)
+    for member in ("Kouchih Douae", "Sofia Hazime", "Adam Biloul"):
+        assert member in text
