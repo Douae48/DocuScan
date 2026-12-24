@@ -17,6 +17,7 @@ _editor = st.components.v2.component(
         <svg preserveAspectRatio="none" aria-hidden="true">
             <polygon vector-effect="non-scaling-stroke"/>
         </svg>
+        <canvas class="lens" width="224" height="224" hidden aria-hidden="true"></canvas>
         <button aria-label="Coin 1">1</button>
         <button aria-label="Coin 2">2</button>
         <button aria-label="Coin 3">3</button>
@@ -32,6 +33,9 @@ _editor = st.components.v2.component(
         width:32px; height:32px; border:2px solid white; border-radius:50%;
         color:white; background:#6947ac; box-shadow:0 1px 6px #25213e99;
         font:bold 14px sans-serif; cursor:grab}
+    .lens {position:absolute; z-index:2; pointer-events:none; width:min(112px,42%);
+        height:auto; border-radius:50%; border:3px solid white; background:#25213e;
+        box-shadow:0 2px 12px #25213e80}
     button:active {cursor:grabbing}
     button:focus-visible {outline:3px solid #25213e; z-index:1}
     """,
@@ -63,7 +67,7 @@ def edit_document(image, mode):
         "points": editor.get("points", editor["initial"]),
     }
     st.markdown("**03 · Correction manuelle**")
-    st.caption("Déplacez les quatre poignées sur les coins du papier. "
+    st.caption("Déplacez les poignées avec la loupe ×3. "
                "Au clavier, utilisez les flèches ou Maj + flèches pour avancer de 10 pixels.")
     selection = _editor(
         key=f"corners_{editor['key']}_{editor['revision']}",
